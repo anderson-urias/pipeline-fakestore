@@ -26,28 +26,23 @@ except ImportError:
 PIPELINE_STAGES = [
     {
         "name": "Extract", 
-        "module": "extract.extract",
-        "description": "Extração de dados da API Fonte -> Bronze"
+        "module": "extract.produtos",
+        "description": "Extração de dados referente aos produtos da API Fonte -> Bronze"
     },
     {
-        "name": "Transform", 
-        "module": "transform.transform",
-        "description": "Limpeza e Enriquecimento Bronze -> Silver"
+        "name": "Extract", 
+        "module": "extract.carrinhos",
+        "description": "Extração de dados referente aos carrinhos da API Fonte -> Bronze"
     },
     {
-        "name": "Setup Gold Schema",
-        "module": "load.setup_gold_schema",
-        "description": "Criação de Tabelas/Datasets (Gold)"
+        "name": "Extract", 
+        "module": "extract.clientes",
+        "description": "Extração de dados referente aos clientes da API Fonte -> Bronze"
     },
     {
-        "name": "Load Dimensões", 
-        "module": "load.dimensoes",
-        "description": "Carga Full das Dimensões Silver -> Gold"
-    },
-    {
-        "name": "Load Fatos", 
-        "module": "load.fatos",
-        "description": "Upsert Incremental das Fatos Silver -> Gold"
+        "name": "Extract", 
+        "module": "extract.cotacao_dolar_real",
+        "description": "Extração de dados referente à cotação dólar-real da API Fonte -> Bronze"
     }
 ]
 
