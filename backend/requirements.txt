@@ -1,0 +1,10 @@
+numpy
+pandas
+requests
+python-dotenv
+gcsfs
+pyarrow
+duckdb
+google-cloud-storage
+google-cloud-bigquery
+pandas-gbq

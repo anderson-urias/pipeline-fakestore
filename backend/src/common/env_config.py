@@ -1,0 +1,29 @@
+import os
+import sys
+from pathlib import Path
+import dotenv
+
+# Identifica a raiz do projeto (assumindo src/common/env_config.py -> sobe 3 niveis)
+ROOT_DIR = Path(__file__).parent.parent.parent.parent
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# Carrega .env
+dotenv.load_dotenv(ROOT_DIR / '.env')
+
+class Config:
+    # GCP Constants
+    PROJECT_ID = os.getenv("GCP_PROJECT_ID")
+    DATASET_ID = os.getenv("GCP_DATASET_ID_GOLD", "gold_analytics")
+    BUCKET_NAME_SILVER = os.getenv("GCS_BUCKET_NAME_SILVER")
+    
+    # Feature Flags
+    USE_BIGQUERY = os.getenv("USE_BIGQUERY", "false").lower() == "true"
+    
+    # Paths
+    BASE_DIR = ROOT_DIR
+    LOCAL_SILVER_PATH = os.path.join(ROOT_DIR, "data", "data_silver")
+    GOLD_DB_PATH = os.path.join(ROOT_DIR, "data", "data_gold", "gold.duckdb")
+
+    @classmethod
+    def get_bq_table_ref(cls, table_name):
+        return f"{cls.PROJECT_ID}.{cls.DATASET_ID}.{table_name}"

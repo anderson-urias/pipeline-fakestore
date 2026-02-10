@@ -1,0 +1,10 @@
+streamlit>=1.42.0
+pandas==2.2.2
+numpy==1.26.4
+scikit-learn==1.5.2
+plotly==5.24.1
+google-cloud-bigquery-storage
+google-cloud-bigquery
+db-dtypes
+streamlit-oauth
+Authlib>=1.3.2
