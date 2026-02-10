@@ -6,8 +6,8 @@ from .env_config import Config
 logger = logging.getLogger("duckdb_utils")
 
 def _get_connection():
-    os.makedirs(os.path.dirname(Config.GOLD_DB_PATH), exist_ok=True)
-    return duckdb.connect(Config.GOLD_DB_PATH)
+    os.makedirs(os.path.dirname(Config.LOCAL_GOLD_PATH), exist_ok=True)
+    return duckdb.connect(Config.LOCAL_GOLD_PATH)
 
 def duckdb_full_load(table_name, df_data):
     """

@@ -21,8 +21,9 @@ class Config:
     
     # Paths
     BASE_DIR = ROOT_DIR
+    LOCAL_BRONZE_PATH = os.path.join(ROOT_DIR, "data", "data_bronze")
     LOCAL_SILVER_PATH = os.path.join(ROOT_DIR, "data", "data_silver")
-    GOLD_DB_PATH = os.path.join(ROOT_DIR, "data", "data_gold", "gold.duckdb")
+    LOCAL_GOLD_PATH = os.path.join(ROOT_DIR, "data", "data_gold")
 
     @classmethod
     def get_bq_table_ref(cls, table_name):

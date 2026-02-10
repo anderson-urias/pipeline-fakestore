@@ -5,7 +5,7 @@ from common.logger_config import setup_logger
 
 logger = setup_logger("pipeline.common.fazer_requisicao_com_retry")
 
-def fazer_requisicao_com_retry(url: str, timeout, max_retries) -> dict:
+def fazer_requisicao_com_retry(url: str, timeout, max_retries, params, headers) -> dict:
     """
     Tenta fazer o GET.
     Se falhar, espera (Backoff).
@@ -15,7 +15,7 @@ def fazer_requisicao_com_retry(url: str, timeout, max_retries) -> dict:
     for attempt in range(1, max_retries + 1):
         logger.info(f"🔁 tentativa {attempt}/{max_retries} para {url}")
         try:
-            resp = requests.get(url, timeout=timeout)
+            resp = requests.get(url, timeout=timeout, params=params, headers=headers)
             if not resp.ok:
                 logger.warning(f"⚠️  Erro HTTP {resp.status_code} em {url} (tentativa {attempt}/{max_retries})")
             else:

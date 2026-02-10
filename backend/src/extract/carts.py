@@ -1,6 +1,5 @@
 import sys
 import os
-import time
 import logging
 from pathlib import Path
 from typing import Generator, List, Dict, Any
@@ -16,16 +15,18 @@ except ImportError:
     logging.basicConfig(level=logging.INFO)
     logger = logging.getLogger("extract")
 
-# Imports do Common Refatorado
+# Imports do Common
 from common.env_config import Config
 from common.fazer_requisicao_com_retry import fazer_requisicao_com_retry
 from common.salvar_no_disco import salvar_no_disco
 from common.salvar_no_gcs import salvar_no_gcs
+from common.obtem_token_api import obtem_token_api
+
 # --- CONFIG END ---
 
 # --- CONSTANTES ---
 # Exemplo de configuração de API (Ajuste conforme necessidade)
-API_URL_BASE = os.getenv("API_URL_SOURCE", "https://api.exemplo.com/v1")
+API_URL_BASE = os.getenv("API_URL_BASE")
 API_TOKEN = os.getenv("API_TOKEN_SOURCE")
 
 # Parâmetros de Extração
@@ -36,43 +37,32 @@ PAUSE_BETWEEN_REQ = 0.5 # Pause para respeitar Rate Limit
 
 # Nomenclatura de Saída
 DATA_DIR_BRONZE = os.path.join(Config.BASE_DIR, "data", "data_bronze")
-OUTPUT_FILENAME_PATTERN = "entidade_exemplo_part_{:03d}.jsonl" 
+OUTPUT_FILENAME_PATTERN = "carrinhos_parte_{:03d}.jsonl" 
 
-def extrair_dados_api() -> Generator[Dict[str, Any], None, None]:
+# Credenciais de Autenticação
+API_USERNAME = os.getenv("API_USERNAME")
+API_PASSWORD = os.getenv("API_PASSWORD")
+
+
+def extrair_carrinhos_api() -> Generator[Dict[str, Any], None, None]:
     """
     Função geradora que itera sobre a API (paginação) e devolve um item por vez.
     Adapte a lógica de 'while has_more' ou 'for page in ...' conforme a API.
     """
-    offset = 0
-    limit = 100
-    has_more = True
     
     logger.info("📡 Iniciando extração de dados da API...")
     
-    while has_more:
-        # Exemplo de URL com Query Params de paginação
-        url = f"{API_URL_BASE}/endpoint?offset={offset}&limit={limit}"
-        
-        # Usa função resiliente do common
-        data = fazer_requisicao_com_retry(url, timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES)
-        
-        if not data:
-            logger.warning("⚠️ Falha na requisição ou resposta vazia. Interrompendo este fluxo.")
-            break
-            
-        items = data.get("data", []) # Ajuste conforme estrutura do JSON
-        
-        if not items:
-            has_more = False
-            logger.info("⏹️  Fim da paginação (nenhum item retornado).")
-            break
-            
-        for item in items:
-            yield item
-            
-        # Atualiza paginação
-        offset += limit
-        time.sleep(PAUSE_BETWEEN_REQ) # Rate limiting
+    url = f"{API_URL_BASE}/carts"
+    
+    token = obtem_token_api(API_URL_BASE, timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES, params="", headers={"username": API_USERNAME, "password": API_PASSWORD})
+    if not token:
+        logger.error("❌ Não foi possível obter token de autenticação. Abortando extração.")
+        return
+
+    # Usa função resiliente do common
+    data = fazer_requisicao_com_retry(url, timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES, headers={"Authorization": f"Bearer {token}"}, params="")
+
+    yield from data
 
 def salvar_dados(buffer: List[Dict], particao: int):
     """
@@ -111,7 +101,8 @@ def salvar_dados(buffer: List[Dict], particao: int):
             dados=buffer,
             numero_lote=particao,
             output_filename_pattern=OUTPUT_FILENAME_PATTERN,
-            data_dir_bronze=DATA_DIR_BRONZE
+            data_dir_bronze=DATA_DIR_BRONZE,
+            arquivo_unico=False
         )
 
 def main():
@@ -124,7 +115,7 @@ def main():
     
     try:
         # Itera sobre o gerador (Lazy Loading)
-        for item in extrair_dados_api():
+        for item in extrair_carrinhos_api():
             buffer.append(item)
             
             # Quando buffer enche, salva o lote

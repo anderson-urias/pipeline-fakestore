@@ -5,7 +5,7 @@ from common.logger_config import setup_logger
 
 logger = setup_logger("pipeline.common.salvar_no_disco")
 
-def salvar_no_disco(dados, numero_lote, output_filename_pattern, data_dir_bronze):
+def salvar_no_disco(dados, numero_lote, output_filename_pattern, data_dir_bronze, arquivo_unico):
     """
     Salva um lote específico localmente.
     Recebe uma lista de dados (buffer).
@@ -18,12 +18,21 @@ def salvar_no_disco(dados, numero_lote, output_filename_pattern, data_dir_bronze
     
     # Garante que o diretório existe
     os.makedirs(os.path.dirname(caminho_arquivo), exist_ok=True)
-
-    try:
-        with open(caminho_arquivo, "w", encoding='utf-8') as f:
-            for item in dados:
-                linha_json = json.dumps(item, ensure_ascii=False)
+    
+    if arquivo_unico:
+        try:
+            with open(caminho_arquivo, "w", encoding='utf-8') as f:
+                linha_json = json.dumps(dados, ensure_ascii=False)
                 f.write(linha_json + "\n")
-        logger.info(f"✅ Salvamento concluído: {caminho_arquivo}")
-    except Exception as e:
-        logger.error(f"❌ Erro ao salvar no disco: {e}")
+            logger.info(f"✅ Salvamento concluído: {caminho_arquivo}")
+        except Exception as e:
+            logger.error(f"❌ Erro ao salvar no disco: {e}")
+    else:
+        try:
+            with open(caminho_arquivo, "w", encoding='utf-8') as f:
+                for item in dados:
+                    linha_json = json.dumps(item, ensure_ascii=False)
+                    f.write(linha_json + "\n")
+            logger.info(f"✅ Salvamento concluído: {caminho_arquivo}")
+        except Exception as e:
+            logger.error(f"❌ Erro ao salvar no disco: {e}")
