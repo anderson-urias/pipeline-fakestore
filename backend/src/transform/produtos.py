@@ -25,14 +25,9 @@ INPUT_FILE_PATTERN = "produtos_parte_*.jsonl"
 INPUT_FILE_COTACAO = "cotacao_dolar_real.jsonl"
 CHUNK_SIZE = 5000 
 
-
-def remove_colunas_desnecessarias(df_chunk: pd.DataFrame) -> pd.DataFrame:
-    colunas_para_remover = ['id']
-    df_limpo = df_chunk.drop(columns=colunas_para_remover)
-    return df_limpo
-
+# --- REGRAS DE NEGÓCIO DE TRANSFORMAÇÃO ---
 def converter_preco_para_real(df_chunk, cotacao):
-    df_chunk['price'] = df_chunk['price'] * cotacao
+    df_chunk['preco_real'] = df_chunk['price'] * cotacao
     return df_chunk
 
 def normaliza_rating(df_chunk):
@@ -45,7 +40,7 @@ def normaliza_rating(df_chunk):
 def renomeia_colunas(df_chunk):
     df_chunk = df_chunk.rename(columns={
         'title': 'titulo',
-        'price': 'preco',
+        'price': 'preco_dolar',
         'description': 'descricao',
         'category': 'categoria',
         'image': 'imagem',
@@ -54,6 +49,14 @@ def renomeia_colunas(df_chunk):
     })
     return df_chunk
 
+# --- LÓGICA DE TRANSFORMAÇÃO CENTRALIZADA ---
+def transform_chunk(chunk: pd.DataFrame, cotacao_dolar_real: float) -> pd.DataFrame:
+    chunk = converter_preco_para_real(chunk, cotacao_dolar_real)
+    chunk = normaliza_rating(chunk)
+    chunk = renomeia_colunas(chunk)
+    return chunk
+
+# --- MAIN ---
 def main():
     logger.info("="*60)
     logger.info(f"🔨 INICIANDO TRANSFORM: {ENTITY_NAME}")
@@ -74,7 +77,7 @@ def main():
 
     # Ler a cotação do dólar para real
     cotacao_df = pd.read_json(cotacao_arquivo[0], lines=True)
-    cotacao_dolar_real = cotacao_df['compra'].iloc[0]\
+    cotacao_dolar_real = cotacao_df['compra'].iloc[0]
 
     total_rows = 0
     
@@ -85,10 +88,7 @@ def main():
             
             for i, chunk in enumerate(chunks):
                 # 1. Transformar (Lógica de Negócio)
-                df_silver = remove_colunas_desnecessarias(chunk)
-                df_silver = converter_preco_para_real(df_silver, cotacao_dolar_real)
-                df_silver = normaliza_rating(df_silver)
-                df_silver = renomeia_colunas(df_silver)
+                df_silver = transform_chunk(chunk, cotacao_dolar_real)
                 
                 # 2. Definir nome
                 base_name = Path(file_path).stem

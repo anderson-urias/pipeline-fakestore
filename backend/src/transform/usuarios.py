@@ -1,6 +1,7 @@
 import sys
 import logging
 import pandas as pd
+import hashlib
 from pathlib import Path
 
 # --- CONFIG START ---
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 try:
     from common.logger_config import setup_logger
     # Nome genérico para template, ajuste ao copiar
-    logger = setup_logger("pipeline.transform.template") 
+    logger = setup_logger("pipeline.transform.usuarios") 
 except ImportError:
     logging.basicConfig(level=logging.INFO)
     logger = logging.getLogger("transform")
@@ -23,28 +24,53 @@ from common.transform_utils import get_bronze_files, save_silver_chunk
 
 # --- PARÂMETROS TEMPLATE ---
 # [TODO]: Ajustar estes parâmetros ao criar um novo arquivo
-ENTITY_NAME = "entidade_exemplo" 
-INPUT_FILE_PATTERN = "entidade_exemplo_part_*.jsonl" 
+ENTITY_NAME = "usuarios" 
+INPUT_FILE_PATTERN = "usuarios_parte_*.jsonl" 
 CHUNK_SIZE = 5000 
 
-def transform_chunk(df_chunk: pd.DataFrame) -> pd.DataFrame:
-    """
-    Centraliza as Regras de Negócio de Transformação.
-    Recebe um DataFrame cru (Bronze) e retorna tratado (Silver).
-    """
-    # [TODO]: Inserir regras de negócio específicas aqui
+def remove_colunas_desnecessarias(chunk: pd.DataFrame) -> pd.DataFrame:
+    colunas_para_remover = ['id', 'phone', '__v']
+    df_limpo = chunk.drop(columns=colunas_para_remover)
+    return df_limpo
+
+def normaliza_nome(chunk: pd.DataFrame) -> pd.DataFrame:
+    df_nome = chunk['name'].apply(pd.Series)
+    chunk = pd.concat([chunk, df_nome], axis=1)
+    chunk = chunk.drop(columns=['name'])
+    return chunk
     
-    # Exemplo 1: Tipagem
-    # if 'data' in df_chunk.columns:
-    #     df_chunk['data'] = pd.to_datetime(df_chunk['data'])
-    
-    # Exemplo 2: Filtros
-    # df_chunk.dropna(subset=['id'], inplace=True)
-    
-    # Enriquecimento Padrão (Manter)
-    df_chunk['processed_at'] = pd.Timestamp.now()
-    
-    return df_chunk
+def normaliza_address(chunk: pd.DataFrame) -> pd.DataFrame:
+    df_normalizado = pd.json_normalize(chunk['address'])
+    chunk = pd.concat([chunk, df_normalizado], axis=1)
+    chunk = chunk.drop(columns=['address'])
+    return chunk
+
+def normaliza_username_password(chunk: pd.DataFrame) -> pd.DataFrame:
+    chunk['username'] = chunk['username'].apply(lambda x: hashlib.sha256(str(x).encode()).hexdigest())
+    chunk['password'] = chunk['password'].apply(lambda x: hashlib.sha256(str(x).encode()).hexdigest())
+    return chunk
+
+def renomeia_colunas(chunk: pd.DataFrame) -> pd.DataFrame:
+    chunk = chunk.rename(columns={
+        'city': 'cidade',
+        'username': 'nome_usuario',
+        'street': 'rua',
+        'city': 'cidade',
+        'number': 'numero',
+        'zipcode': 'cep',
+        'password': 'senha',
+        'geolocation.lat': 'latitude',
+        'geolocation.long': 'longitude'
+    })
+    return chunk
+
+def transform_chunk(chunk: pd.DataFrame) -> pd.DataFrame:
+    chunk = remove_colunas_desnecessarias(chunk)
+    chunk = normaliza_nome(chunk)
+    chunk = normaliza_address(chunk)
+    chunk = normaliza_username_password(chunk)
+    chunk = renomeia_colunas(chunk)
+    return chunk
 
 def main():
     logger.info("="*60)
@@ -73,7 +99,7 @@ def main():
                 
                 # 2. Definir nome de saída único
                 base_name = Path(file_path).stem 
-                out_name = f"{base_name}_silver_c{i}.parquet"
+                out_name = f"{base_name}_silver_{i}.parquet"
                 
                 # 3. Salvar (Lógica de Infra)
                 # Passamos o df, o nome da entidade (para criar a pasta) e o nome do arquivo

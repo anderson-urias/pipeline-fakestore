@@ -45,7 +45,7 @@ def save_silver_chunk(df: pd.DataFrame, entity_name: str, file_name: str):
         logger.info(f"☁️  GCS Salvo: {path}")
     else:
         # Salva Local
-        local_dir = os.path.join(Config.LOCAL_SILVER_PATH, entity_name)
+        local_dir = Config.LOCAL_SILVER_PATH
         os.makedirs(local_dir, exist_ok=True)
         
         path = os.path.join(local_dir, file_name)
