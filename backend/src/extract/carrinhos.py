@@ -17,10 +17,13 @@ except ImportError:
 
 # Imports do Common
 from common.env_config import Config
-from common.fazer_requisicao_com_retry import fazer_requisicao_com_retry
-from common.salvar_no_disco import salvar_no_disco
-from common.salvar_no_gcs import salvar_no_gcs
-from common.obtem_token_api import obtem_token_api
+from common.extract_utils import (
+    fazer_requisicao_com_retry,
+    salvar_no_disco,
+    salvar_no_gcs,
+    obtem_token_api,
+    limpa_diretorio_bronze
+)
 
 # --- CONFIG END ---
 
@@ -112,6 +115,8 @@ def main():
     buffer = []
     particao = 1
     total_items = 0
+    
+    limpa_diretorio_bronze("carrinhos", DATA_DIR_BRONZE)
     
     try:
         # Itera sobre o gerador (Lazy Loading)

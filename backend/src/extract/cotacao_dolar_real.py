@@ -17,9 +17,12 @@ except ImportError:
 
 # Imports do Common
 from common.env_config import Config
-from common.fazer_requisicao_com_retry import fazer_requisicao_com_retry
-from common.salvar_no_disco import salvar_no_disco
-from common.salvar_no_gcs import salvar_no_gcs
+from common.extract_utils import (
+    fazer_requisicao_com_retry,
+    salvar_no_disco,
+    salvar_no_gcs,
+    limpa_diretorio_bronze
+)
 
 # --- CONFIG END ---
 
@@ -99,7 +102,7 @@ def main():
     logger.info("="*60)
     logger.info("🚀 INICIANDO PIPELINE DE EXTRAÇÃO")
     total_items = 0
-    
+    limpa_diretorio_bronze("cotacao_dolar_real", DATA_DIR_BRONZE)
     try:
         # Itera sobre o gerador (Lazy Loading)
         dados = extrair_cotacao_dolar_real_api()

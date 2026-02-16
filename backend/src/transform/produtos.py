@@ -16,7 +16,7 @@ except ImportError:
 
 # Common Imports
 from common.env_config import Config
-from common.transform_utils import get_bronze_files, save_silver_chunk # <--- Importando abstração
+from common.transform_utils import get_bronze_files, save_silver_chunk, clear_silver_directory # <--- Importando abstração
 # --- CONFIG END ---
 
 # --- PARÂMETROS ---
@@ -78,6 +78,11 @@ def main():
     # Ler a cotação do dólar para real
     cotacao_df = pd.read_json(cotacao_arquivo[0], lines=True)
     cotacao_dolar_real = cotacao_df['compra'].iloc[0]
+
+    # Limpa a camada Silver para esta entidade antes de salvar os novos arquivos
+    
+    logger.info(f"🧹 Limpando camada Silver para a entidade: {ENTITY_NAME}")
+    clear_silver_directory(ENTITY_NAME)
 
     total_rows = 0
     

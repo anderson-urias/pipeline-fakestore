@@ -16,7 +16,7 @@ def get_bronze_files(input_file_pattern: str) -> list[str]:
         import gcsfs
         try:
             fs = gcsfs.GCSFileSystem(project=Config.PROJECT_ID)
-            bucket = Config.BUCKET_NAME_SILVER 
+            bucket = Config.BUCKET_NAME_BRONZE 
             # Assumindo estrutura padrão
             path_pattern = f"gs://{bucket}/{input_file_pattern}"
             
@@ -31,6 +31,35 @@ def get_bronze_files(input_file_pattern: str) -> list[str]:
         search_path = os.path.join(bronze_dir, input_file_pattern)
         files = glob.glob(search_path)
         return sorted(files)
+
+# Limpa diretório Silver
+
+def clear_silver_directory(entity_name: str):
+    """
+    Limpa os arquivos da camada Silver para a entidade específica.
+    """
+    if Config.USE_BIGQUERY:
+        # Modo Cloud (GCS)
+        import gcsfs
+        try:
+            fs = gcsfs.GCSFileSystem(project=Config.PROJECT_ID)
+            bucket = Config.BUCKET_NAME_SILVER
+            path_pattern = f"gs://{bucket}/{entity_name}/*.parquet"
+            
+            files = fs.glob(path_pattern)
+            for file in files:
+                fs.rm(file)
+                logger.info(f"🗑️  Arquivo removido do GCS: {file}")
+        except Exception as e:
+            logger.error(f"❌ Erro ao limpar arquivos no GCS: {e}")
+    else:
+        # Modo Local
+        silver_dir = os.path.join(Config.BASE_DIR, "data", "data_silver", entity_name)
+        if os.path.exists(silver_dir):
+            files = glob.glob(os.path.join(silver_dir, "*.parquet"))
+            for file in files:
+                os.remove(file)
+                logger.info(f"🗑️  Arquivo removido localmente: {file}")
 
 def save_silver_chunk(df: pd.DataFrame, entity_name: str, file_name: str):
     """
@@ -48,6 +77,8 @@ def save_silver_chunk(df: pd.DataFrame, entity_name: str, file_name: str):
         local_dir = Config.LOCAL_SILVER_PATH
         os.makedirs(local_dir, exist_ok=True)
         
+
+
         path = os.path.join(local_dir, file_name)
         df.to_parquet(path, index=False, compression='snappy')
         logger.info(f"💾 Local Salvo: {path}")

@@ -25,24 +25,39 @@ except ImportError:
 # Isso reflete a estrutura: src/extract/extract.py -> extract.extract
 PIPELINE_STAGES = [
     {
-        "name": "Extract", 
+        "name": "Extract Produtos", 
         "module": "extract.produtos",
         "description": "Extração de dados referente aos produtos da API Fonte -> Bronze"
     },
     {
-        "name": "Extract", 
+        "name": "Extract Carrinhos", 
         "module": "extract.carrinhos",
         "description": "Extração de dados referente aos carrinhos da API Fonte -> Bronze"
     },
     {
-        "name": "Extract", 
-        "module": "extract.clientes",
-        "description": "Extração de dados referente aos clientes da API Fonte -> Bronze"
+        "name": "Extract Usuários", 
+        "module": "extract.usuarios",
+        "description": "Extração de dados referente aos usuários da API Fonte -> Bronze"
     },
     {
-        "name": "Extract", 
+        "name": "Extract Cotação Dólar-Real", 
         "module": "extract.cotacao_dolar_real",
         "description": "Extração de dados referente à cotação dólar-real da API Fonte -> Bronze"
+    },
+    {
+        "name": "Transform Produtos", 
+        "module": "transform.produtos",
+        "description": "Transformação dos dados de produtos da camada Bronze -> Silver"
+    },
+    {
+        "name": "Transform Usuários", 
+        "module": "transform.usuarios",
+        "description": "Transformação dos dados de usuários da camada Bronze -> Silver"
+    },
+        {
+        "name": "Transform Carrinhos", 
+        "module": "transform.carrinhos",
+        "description": "Transformação dos dados de carrinhos da camada Bronze -> Silver"
     }
 ]
 

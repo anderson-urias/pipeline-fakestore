@@ -14,7 +14,9 @@ class Config:
     # GCP Constants
     PROJECT_ID = os.getenv("GCP_PROJECT_ID")
     DATASET_ID = os.getenv("GCP_DATASET_ID_GOLD", "gold_analytics")
+    BUCKET_NAME_BRONZE = os.getenv("GCS_BUCKET_NAME_BRONZE")
     BUCKET_NAME_SILVER = os.getenv("GCS_BUCKET_NAME_SILVER")
+    BUCKET_NAME_GOLD = os.getenv("GCS_BUCKET_NAME_GOLD")
     
     # Feature Flags
     USE_BIGQUERY = os.getenv("USE_BIGQUERY", "false").lower() == "true"

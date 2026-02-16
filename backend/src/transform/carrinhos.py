@@ -18,7 +18,10 @@ except ImportError:
 # Common Imports
 from common.env_config import Config
 # Importa a lógica de infraestrutura abstraída
-from common.transform_utils import get_bronze_files, save_silver_chunk 
+from common.transform_utils import get_bronze_files, save_silver_chunk, clear_silver_directory
+# Importa a função para pegar arquivos da camada Silver (para usar no join, se necessário)
+from common.load_utils import get_silver_files
+
 # --- CONFIG END ---
 
 # --- PARÂMETROS TEMPLATE ---
@@ -27,7 +30,7 @@ ENTITY_NAME = "carrinhos"
 INPUT_FILE_PATTERN = "carrinhos_parte_*.jsonl" 
 CHUNK_SIZE = 5000 
 
-INPUT_PRODUTOS_FILE_PATTERN = "produtos_parte_*.jsonl"
+INPUT_PRODUTOS_FILE_PATTERN = "produtos_parte_*.parquet"
 
 def remove_colunas_desnecessarias(chunk):
     colunas_para_remover = ['id'] 
@@ -46,10 +49,60 @@ def transforma_carrinhos(chunk):
     )
     return df_final
 
+def remove_colunas_desnecessarias(df):
+    colunas_para_remover = ['id'] 
+    df_limpo = df.drop(columns=colunas_para_remover, errors='coerce')
+    return df_limpo
+
+def transforma_carrinhos(df):
+    df_exploded = df.explode("products")
+
+    df_normalized = pd.json_normalize(df_exploded["products"])
+
+    df_final = pd.concat(
+        [df_exploded.drop(columns=["products"]).reset_index(drop=True),
+        df_normalized],
+        axis=1
+    )
+    return df_final
+
+def insere_valor_da_compra_na_linha(row: pd.Series, chunk_produtos: pd.DataFrame) -> float:
+    """
+    Dada uma linha do DataFrame de carrinhos, calcula o valor total da compra.
+    Função auxiliar para ser aplicada linha a linha, buscando o preço do produto no DataFrame de produtos.
+    """
+    total = 0.0
+    produto_id = row['productId']
+    quantidade = row['quantity']
+    
+    # Busca o preço do produto no DataFrame de produtos
+    preco = chunk_produtos.loc[chunk_produtos['id'] == produto_id, 'preco_real'].values[0]
+    
+    total += preco * quantidade
+    
+    return total
+
+def insere_coluna_valor_da_compra(chunk_carrinhos: pd.DataFrame, chunk_produtos: pd.DataFrame) -> pd.DataFrame:
+    """
+    Dado o DataFrame de carrinhos, insere uma nova coluna 'valor_total' com o valor total da compra.
+    """
+    chunk_carrinhos['valor_total'] = chunk_carrinhos.apply(lambda row: insere_valor_da_compra_na_linha(row, chunk_produtos), axis=1)
+    return chunk_carrinhos
+
+def renomeia_colunas(chunk_carrinhos: pd.DataFrame) -> pd.DataFrame:
+    df_renomeado = chunk_carrinhos.rename(columns={
+        'userId': 'usuario_id',
+        'date': 'data_compra',
+        'productId': 'produto_id',
+        'quantity': 'quantidade'
+    })
+    return df_renomeado
 
 def transform_chunk(df_chunk: pd.DataFrame, files_produtos: list) -> pd.DataFrame:
     df_chunk = remove_colunas_desnecessarias(df_chunk)
     df_chunk = transforma_carrinhos(df_chunk)
+    df_chunk = insere_coluna_valor_da_compra(df_chunk, pd.read_parquet(files_produtos[0]))
+    df_chunk = renomeia_colunas(df_chunk)
     return df_chunk
 
 def main():
@@ -65,12 +118,17 @@ def main():
         return
 
     # Busca arquivos de produtos usando a função comum e o padrão definido
-    files_produtos = get_bronze_files(INPUT_PRODUTOS_FILE_PATTERN)
+    files_produtos = get_silver_files(INPUT_PRODUTOS_FILE_PATTERN)
     
     if not files_produtos:
         logger.warning(f"⚠️  Nenhum arquivo encontrado para o padrão: {INPUT_PRODUTOS_FILE_PATTERN}")
         logger.warning("   Verifique se o Extract rodou corretamente.")
         return
+
+    # Limpa a camada Silver para esta entidade antes de salvar os novos arquivos
+    
+    logger.info(f"🧹 Limpando camada Silver para a entidade: {ENTITY_NAME}")
+    clear_silver_directory(ENTITY_NAME)
 
     total_rows = 0
     
@@ -87,7 +145,7 @@ def main():
                 
                 # 2. Definir nome de saída único
                 base_name = Path(file_path).stem 
-                out_name = f"{base_name}_silver_c{i}.parquet"
+                out_name = f"{base_name}_silver_{i}.parquet"
                 
                 # 3. Salvar (Lógica de Infra)
                 # Passamos o df, o nome da entidade (para criar a pasta) e o nome do arquivo

@@ -19,7 +19,7 @@ except ImportError:
 # Common Imports
 from common.env_config import Config
 # Importa a lógica de infraestrutura abstraída
-from common.transform_utils import get_bronze_files, save_silver_chunk 
+from common.transform_utils import get_bronze_files, save_silver_chunk, clear_silver_directory 
 # --- CONFIG END ---
 
 # --- PARÂMETROS TEMPLATE ---
@@ -83,6 +83,11 @@ def main():
         logger.warning(f"⚠️  Nenhum arquivo encontrado para o padrão: {INPUT_FILE_PATTERN}")
         logger.warning("   Verifique se o Extract rodou corretamente.")
         return
+
+    # Limpa a camada Silver para esta entidade antes de salvar os novos arquivos
+    
+    logger.info(f"🧹 Limpando camada Silver para a entidade: {ENTITY_NAME}")
+    clear_silver_directory(ENTITY_NAME)
 
     total_rows = 0
     
