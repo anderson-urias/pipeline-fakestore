@@ -9,7 +9,7 @@ from google.cloud import storage
 from common.logger_config import setup_logger
 from common.env_config import Config
 
-logger = setup_logger("pipeline.common.extract_utils")
+logger = setup_logger("pipeline.common.utils")
 
 def fazer_requisicao_com_retry(url: str, timeout, max_retries, params, headers) -> dict:
     """
@@ -75,13 +75,13 @@ def limpa_diretorio_bronze(entity_name: str, data_dir_bronze: str):
     """
     Limpa os arquivos da camada Bronze para a entidade específica.
     """
-    if Config.USE_BIGQUERY:
+    if Config.AMBIENTE_PROD:
         # Modo Cloud (GCS)
         import gcsfs
         try:
             fs = gcsfs.GCSFileSystem(project=Config.PROJECT_ID)
             bucket = Config.BUCKET_NAME_BRONZE
-            path_pattern = f"gs://{bucket}/{entity_name}/*.jsonl"
+            path_pattern = f"gs://{bucket}/{entity_name}*.jsonl"
             
             files = fs.glob(path_pattern)
             for file in files:
@@ -91,15 +91,16 @@ def limpa_diretorio_bronze(entity_name: str, data_dir_bronze: str):
             logger.error(f"❌ Erro ao limpar arquivos no GCS: {e}")
     else:
         # Modo Local
-        bronze_dir = os.path.join(data_dir_bronze, entity_name)
+        bronze_dir = os.path.join(Config.BASE_DIR, "data", "data_bronze")
         if os.path.exists(bronze_dir):
-            files = glob.glob(os.path.join(bronze_dir, "*.jsonl"))
-            for file in files:
-                try:
+            files = glob.glob(os.path.join(bronze_dir, f"{entity_name}*.jsonl"))
+            if files:
+                print(f"Arquivos encontrados para limpeza: {files}")
+                for file in files:
                     os.remove(file)
                     logger.info(f"🗑️  Arquivo removido: {file}")
-                except Exception as e:
-                    logger.error(f"❌ Erro ao remover arquivo {file}: {e}")
+            else:
+                logger.info(f"🧹 Nenhum arquivo encontrado para limpeza em: {bronze_dir} com padrão {entity_name}*.jsonl")
 
 
 def salvar_no_disco(dados, numero_lote, output_filename_pattern, data_dir_bronze, arquivo_unico):

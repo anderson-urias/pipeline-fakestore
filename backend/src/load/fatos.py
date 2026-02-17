@@ -1,76 +1,115 @@
 import sys
 import logging
+import os
 from pathlib import Path
 import pandas as pd
+import duckdb
 
 # --- CONFIG START ---
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Logger Setup
-try:
-    from common.logger_config import setup_logger
-    logger = setup_logger("pipeline.load.fatos")
-except ImportError:
-    logging.basicConfig(level=logging.INFO)
-    logger = logging.getLogger("load_fatos")
+from common.logger_config import setup_logger
+logger = setup_logger("pipeline.load.dimensoes")
 
 # Common Imports (Nova Arquitetura)
 from common.env_config import Config
-from common.storage import resolve_silver_source
-from common.duckdb_utils import duckdb_upsert
-from common.bigquery_utils import bigquery_merge
+from common.load_utils import limpa_diretorio_gold, setup_duckdb_gcs
 # --- CONFIG END ---
 
 # ---------------------------------------------------------
-# LOAD TASKS
+# LOAD TASKS (FACTS - FULL LOAD)
 # ---------------------------------------------------------
 
-def load_fact_cobrancas():
-    TABLE = "fact_cobrancas"
-    PK = "cobranca_id"
+def load_fact_vendas():
+    TABLE = "Fato_Vendas"
     
-    # Obtem source (Local ou Cloud)
-    source = resolve_silver_source(table_name=TABLE, file_pattern="asaas_cobrancas_silver_part_*.parquet")
-    
-    if Config.USE_BIGQUERY:
-        bigquery_merge(TABLE, PK, source)
-    else:
-        logger.info(f"📖 Lendo {source}...")
-        try:
-            # Para padrões glob, pandas read_parquet aceita wildcards
-            df = pd.read_parquet(source) # Lida com part-*
-            duckdb_upsert(TABLE, PK, df)
-        except (FileNotFoundError, OSError):
-            logger.error(f"Arquivo {source} não encontrado.")
+    # 1. Obter caminho da Origem (Silver) e Destino (Gold) localmente para DuckDB
+    local_dir_silver_carrinhos = str(Path(Config.LOCAL_SILVER_PATH) / "carrinhos_parte_*.parquet")
+    local_dir_gold_fact_vendas = str(Path(Config.LOCAL_GOLD_PATH) / f"{TABLE}.parquet")
 
-def load_fact_movimentacoes_financeiras():
-    TABLE = "fact_movimentacoes_financeiras"
-    PK = "movimentacao_id"
-    
-    source = resolve_silver_source(table_name=TABLE)
-    
-    if Config.USE_BIGQUERY:
-        bigquery_merge(TABLE, PK, source)
-    else:
+    # 2. Obter caminho da Origem (Silver) e Destino (Gold) ambos no GCS.
+    prod_dir_silver_carrinhos = f"gs://{Config.BUCKET_NAME_SILVER}/carrinhos_parte_*.parquet"
+    prod_dir_gold_fact_vendas = f"gs://{Config.BUCKET_NAME_GOLD}/{TABLE}.parquet"
+
+    if Config.AMBIENTE_PROD:
+        logger.info(f"🚀 Iniciando carga PROD (GCS -> GCS) da tabela {TABLE}...")
+        
         try:
-            df = pd.read_parquet(source)
-            duckdb_upsert(TABLE, PK, df)
-        except (FileNotFoundError, OSError):
-            logger.error(f"Arquivo {source} não encontrado.")
+
+            # Limpar Gold antes de carregar (Full Load)
+            limpa_diretorio_gold(TABLE)
+
+            # Caminho do arquivo SQL
+            sql_file_path = Path(__file__).parent / "sql" / "load_fact_vendas.sql"
+            
+            # Ler o conteúdo do SQL
+            with open(sql_file_path, "r") as f:
+                query_template = f.read()
+            
+            # Injetar os caminhos dinamicamente
+            query_final = query_template.format(
+                dir_silver_carrinhos=prod_dir_silver_carrinhos,
+                dir_gold_fact_vendas=prod_dir_gold_fact_vendas
+            )
+            
+            # USAR UMA CONEXÃO DUCKDB EXPLÍCITA
+            con = duckdb.connect()
+            setup_duckdb_gcs(con) # Configura GCS antes da query
+            
+            con.execute(query_final)
+            logger.info(f"✅ Carga {TABLE} concluída com sucesso (GCS).")
+            
+        except (FileNotFoundError, OSError, duckdb.Error) as e:
+            logger.error(f"Erro na carga PROD: {e}")
+            raise # Re-raise para o main pegar o erro
+
+
+    else:
+        logger.info(f"📖 Lendo SQL template e processando...")
+        logger.info(f"   Origem: {local_dir_silver_carrinhos}")
+        logger.info(f"   Destino: {local_dir_gold_fact_vendas}")
+
+        try:
+
+            # Limpar Gold antes de carregar (Full Load)
+            limpa_diretorio_gold(TABLE)
+
+            # Caminho do arquivo SQL
+            sql_file_path = Path(__file__).parent / "sql" / "load_fact_vendas.sql"
+            
+            # Ler o conteúdo do SQL
+            with open(sql_file_path, "r") as f:
+                query_template = f.read()
+            
+            # Injetar os caminhos dinamicamente
+            query_final = query_template.format(
+                dir_silver_carrinhos=local_dir_silver_carrinhos,
+                dir_gold_fact_vendas=local_dir_gold_fact_vendas
+            )
+            
+            # Executar
+            duckdb.sql(query_final)
+            logger.info(f"✅ Carga {TABLE} concluída com sucesso (DuckDB Local).")
+            
+        except (FileNotFoundError, OSError) as e:
+            logger.error(f"Erro ao ler arquivo ou executar SQL: {e}")
+
 
 def main():
     logger.info("="*60)
-    logger.info("🚀 INICIANDO CARGA FATOS (Refatorado)")
-    
+    logger.info("🚀 INICIANDO CARGA DE FATOS (FULL LOAD)")
+
     try:
-        load_fact_cobrancas()
-        load_fact_movimentacoes_financeiras()
-        
+        # Load Fatos
+        logger.info("🔄 Iniciando carga de fatos...")
+        load_fact_vendas()
+        logger.info("-"*40)
     except Exception as e:
         logger.exception("❌ Falha crítica no pipeline de fatos.")
         sys.exit(1)
         
     logger.info("🏁 Carga de fatos finalizada.")
+    logger.info("-"*40)
 
 if __name__ == "__main__":
     main()

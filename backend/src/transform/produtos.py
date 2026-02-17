@@ -16,7 +16,7 @@ except ImportError:
 
 # Common Imports
 from common.env_config import Config
-from common.transform_utils import get_bronze_files, save_silver_chunk, clear_silver_directory # <--- Importando abstração
+from common.transform_utils import get_bronze_files, save_silver_chunk, limpa_diretorio_silver # <--- Importando abstração
 # --- CONFIG END ---
 
 # --- PARÂMETROS ---
@@ -27,7 +27,7 @@ CHUNK_SIZE = 5000
 
 # --- REGRAS DE NEGÓCIO DE TRANSFORMAÇÃO ---
 def converter_preco_para_real(df_chunk, cotacao):
-    df_chunk['preco_real'] = df_chunk['price'] * cotacao
+    df_chunk['preco_real'] = (df_chunk['price'] * cotacao).round(2)
     return df_chunk
 
 def normaliza_rating(df_chunk):
@@ -82,7 +82,7 @@ def main():
     # Limpa a camada Silver para esta entidade antes de salvar os novos arquivos
     
     logger.info(f"🧹 Limpando camada Silver para a entidade: {ENTITY_NAME}")
-    clear_silver_directory(ENTITY_NAME)
+    limpa_diretorio_silver(ENTITY_NAME)
 
     total_rows = 0
     
@@ -97,7 +97,7 @@ def main():
                 
                 # 2. Definir nome
                 base_name = Path(file_path).stem
-                out_name = f"{base_name}_silver_{i}.parquet"
+                out_name = f"{base_name}.parquet"
                 
                 # 3. Salvar (Lógica de Infra)
                 save_silver_chunk(df_silver, ENTITY_NAME, out_name)

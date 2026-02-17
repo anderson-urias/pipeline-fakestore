@@ -5,13 +5,13 @@ import pandas as pd
 from pathlib import Path
 from common.env_config import Config
 
-logger = logging.getLogger("common.utils")
+logger = logging.getLogger("pipeline.common.utils")
 
 def get_bronze_files(input_file_pattern: str) -> list[str]:
     """
     Lista os arquivos de entrada (Bronze) Local ou Cloud baseada no padrão fornecido.
     """
-    if Config.USE_BIGQUERY:
+    if Config.AMBIENTE_PROD:
         # Modo Cloud (GCS)
         import gcsfs
         try:
@@ -34,17 +34,17 @@ def get_bronze_files(input_file_pattern: str) -> list[str]:
 
 # Limpa diretório Silver
 
-def clear_silver_directory(entity_name: str):
+def limpa_diretorio_silver(entity_name: str):
     """
     Limpa os arquivos da camada Silver para a entidade específica.
     """
-    if Config.USE_BIGQUERY:
+    if Config.AMBIENTE_PROD:
         # Modo Cloud (GCS)
         import gcsfs
         try:
             fs = gcsfs.GCSFileSystem(project=Config.PROJECT_ID)
             bucket = Config.BUCKET_NAME_SILVER
-            path_pattern = f"gs://{bucket}/{entity_name}/*.parquet"
+            path_pattern = f"gs://{bucket}/{entity_name}*.parquet"
             
             files = fs.glob(path_pattern)
             for file in files:
@@ -54,18 +54,22 @@ def clear_silver_directory(entity_name: str):
             logger.error(f"❌ Erro ao limpar arquivos no GCS: {e}")
     else:
         # Modo Local
-        silver_dir = os.path.join(Config.BASE_DIR, "data", "data_silver", entity_name)
+        silver_dir = os.path.join(Config.BASE_DIR, "data", "data_silver")
         if os.path.exists(silver_dir):
-            files = glob.glob(os.path.join(silver_dir, "*.parquet"))
-            for file in files:
-                os.remove(file)
-                logger.info(f"🗑️  Arquivo removido localmente: {file}")
+            files = glob.glob(os.path.join(silver_dir, f"{entity_name}*.parquet"))
+            if files:
+                print(f"Arquivos encontrados para limpeza: {files}")
+                for file in files:
+                    os.remove(file)
+                    logger.info(f"🗑️  Arquivo removido: {file}")
+            else:
+                logger.info(f"🧹 Nenhum arquivo encontrado para limpeza em: {silver_dir} com padrão {entity_name}*.parquet")
 
 def save_silver_chunk(df: pd.DataFrame, entity_name: str, file_name: str):
     """
     Salva o chunk transformado na camada Silver (Parquet).
     """
-    if Config.USE_BIGQUERY:
+    if Config.AMBIENTE_PROD:
         # Salva no GCS
         bucket = Config.BUCKET_NAME_SILVER
         path = f"gs://{bucket}/{entity_name}/{file_name}"
@@ -76,9 +80,6 @@ def save_silver_chunk(df: pd.DataFrame, entity_name: str, file_name: str):
         # Salva Local
         local_dir = Config.LOCAL_SILVER_PATH
         os.makedirs(local_dir, exist_ok=True)
-        
-
-
         path = os.path.join(local_dir, file_name)
         df.to_parquet(path, index=False, compression='snappy')
         logger.info(f"💾 Local Salvo: {path}")

@@ -8,12 +8,8 @@ from typing import Generator, List, Dict, Any
 # Ajuste de path para imports do common
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-try:
-    from common.logger_config import setup_logger
-    logger = setup_logger("pipeline.extract")
-except ImportError:
-    logging.basicConfig(level=logging.INFO)
-    logger = logging.getLogger("extract")
+from common.logger_config import setup_logger
+logger = setup_logger("pipeline.extract")
 
 # Imports do Common
 from common.env_config import Config
@@ -66,10 +62,10 @@ def salvar_dados(dados: List[Dict]):
 
     # Se estiver usando BigQuery (modo Cloud), salva no GCS.
     # Se não, salva local (modo Dev/Local).
-    # *Nota: Config.USE_BIGQUERY pode ser usado como proxy para 'Ambiente Cloud' 
+    # *Nota: Config.AMBIENTE_PROD pode ser usado como proxy para 'Ambiente Cloud' 
     # ou podemos criar uma flag especifica USE_CLOUD_STORAGE se preferir.
     
-    if Config.USE_BIGQUERY: 
+    if Config.AMBIENTE_PROD: 
         # Modo Cloud -> GCS
         if not Config.BUCKET_NAME_SILVER:
             # Atenção: Geralmente Bronze tem seu próprio bucket ou pasta, 

@@ -58,6 +58,16 @@ PIPELINE_STAGES = [
         "name": "Transform Carrinhos", 
         "module": "transform.carrinhos",
         "description": "Transformação dos dados de carrinhos da camada Bronze -> Silver"
+    },
+    {
+        "name": "Load Tabelas Dimensões", 
+        "module": "load.dimensoes",
+        "description": "Carregamento das tabelas dimensões da camada Silver -> Gold"
+    },
+    {
+        "name": "Load Tabelas Fatos", 
+        "module": "load.fatos",
+        "description": "Carregamento das tabelas fatos da camada Silver -> Gold"
     }
 ]
 
@@ -92,15 +102,16 @@ def run_stage(stage_config):
         return False
 
 def main():
+    tempo_de_inicio = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     logger.info("=" * 70)
     logger.info("🚀 ORQUESTRAÇÃO DO PIPELINE DE DADOS")
-    logger.info(f"🕒 Início: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    logger.info(f"🕒 Início: {tempo_de_inicio}")
     logger.info("=" * 70)
 
     # Verifica ambiente antes de começar
     try:
         from common.env_config import Config
-        mode = "☁️  CLOUD (BigQuery/GCS)" if Config.USE_BIGQUERY else "💻 LOCAL (DuckDB/Disco)"
+        mode = "☁️  CLOUD (BigQuery/GCS)" if Config.AMBIENTE_PROD else "💻 LOCAL (DuckDB/Disco)"
         logger.info(f"🛠️  Modo de Execução: {mode}")
     except ImportError:
         logger.warning("⚠️  Config.env não carregado corretamente.")
@@ -120,10 +131,14 @@ def main():
             sys.exit(1) # Encerra pipeline imediatamente ao erro
 
     # Relatório Final
+    tempo_de_termino = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    tempo_de_execucao = datetime.strptime(tempo_de_termino, '%Y-%m-%d %H:%M:%S') - datetime.strptime(tempo_de_inicio, '%Y-%m-%d %H:%M:%S')
     logger.info("=" * 70)
     logger.info(f"🏆 PIPELINE CONCLUÍDO COM SUCESSO!")
     logger.info(f"📊 Etapas executadas: {success_count}/{total_stages}")
-    logger.info(f"🕒 Fim: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    logger.info(f"🕒 Início: {tempo_de_inicio}")
+    logger.info(f"🕒 Fim: {tempo_de_termino}")
+    logger.info(f"⏱️  Tempo de execução: {tempo_de_execucao}")
     logger.info("=" * 70)
     
     sys.exit(0)

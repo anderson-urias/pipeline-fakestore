@@ -18,7 +18,7 @@ except ImportError:
 # Common Imports
 from common.env_config import Config
 # Importa a lógica de infraestrutura abstraída
-from common.transform_utils import get_bronze_files, save_silver_chunk, clear_silver_directory
+from common.transform_utils import get_bronze_files, save_silver_chunk, limpa_diretorio_silver
 # Importa a função para pegar arquivos da camada Silver (para usar no join, se necessário)
 from common.load_utils import get_silver_files
 
@@ -128,7 +128,7 @@ def main():
     # Limpa a camada Silver para esta entidade antes de salvar os novos arquivos
     
     logger.info(f"🧹 Limpando camada Silver para a entidade: {ENTITY_NAME}")
-    clear_silver_directory(ENTITY_NAME)
+    limpa_diretorio_silver(ENTITY_NAME)
 
     total_rows = 0
     
@@ -145,7 +145,7 @@ def main():
                 
                 # 2. Definir nome de saída único
                 base_name = Path(file_path).stem 
-                out_name = f"{base_name}_silver_{i}.parquet"
+                out_name = f"{base_name}.parquet"
                 
                 # 3. Salvar (Lógica de Infra)
                 # Passamos o df, o nome da entidade (para criar a pasta) e o nome do arquivo

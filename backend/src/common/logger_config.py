@@ -42,6 +42,6 @@ def setup_logger(name: str, level=logging.INFO) -> logging.Logger:
     logger.addHandler(handler)
     
     # Evitar propagação para root logger (evita logs duplicados)
-    logger.propagate = False
+    #logger.propagate = False
     
     return logger
